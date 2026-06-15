@@ -1,6 +1,6 @@
 #!/bin/bash
 # Script to download an extension and its dependencies written by Richard A. Rost July 7,2019
-# Modified by Esteban M. Navas Martín, Mar 2025
+# Modified by Esteban M. Navas Martín, Mar 2025 - jun 2026
 # The script downloads to the directory you are in when you start the script.
 # It creates a directory with the extension name passed as parameter
 # There are no Tinycore specific commands, variables, or directories required so it should work
@@ -17,107 +17,207 @@
 #	tce-fetch-ext ExtensionName	Fetches the extension and its dependencies. ExtensionName is
 #					case sensitive and should NOT include the  .tcz  extension.
 #
+# Verifica la integridad mediante MD5.
+# Cambia la propiedad de los archivos a tc:staff (UID 1001, GID 50).
+#
 
-# Repository to download from
+set -o nounset
+set -o pipefail
+
 ADDR="http://tinycorelinux.net"
-
-# Tinycore version
 TC="15.x"
-
-# Processor architecture, current options are  x86  x86_64  armv6  armv7
 ARCH="x86_64"
 
-# This is where the extensions get downloaded from.
-URL="$ADDR/$TC/$ARCH/tcz/"
+URL="${ADDR}/${TC}/${ARCH}/tcz"
 
-EXT="$1"
-TYPE=".tcz.tree"
+OWNER_UID=1001
+OWNER_GID=50
 
-if [ "$EXT" == "info" ]; then
-   wget -q -O - "$URL"
-   exit 0
-fi
-
-FILE=""
-
-# This is a running log of all downloads
 LOG="Log.txt"
 
-TREE="$URL$EXT$TYPE"
 
-CURRENTDIR=$(pwd)
-mkdir "$CURRENTDIR/$EXT" && cd "$CURRENTDIR/$EXT"
+usage() {
+cat <<EOF
+Uso:
+  $(basename "$0") EXTENSION
+  $(basename "$0") info
+  $(basename "$0") -h | --help
 
-wget -q "$TREE" > /dev/null 2>&1
+Descripción:
+  Descarga una extensión TinyCore (.tcz) y todas sus dependencias.
 
-if [ "$?" != "0" ]; then
-        # Remove previous copy of file if it exists so that  wget  doesn't create numbered backups.
-        rm -rf "$EXT$TYPE"
+Parámetros:
+  EXTENSION   Nombre de la extensión sin la extensión .tcz
+  info        Muestra el contenido del repositorio
+  -h --help   Muestra esta ayuda
 
-	wget -q --spider "$URL$EXT.tcz" > /dev/null 2>&1	# No .tcz.tree found, check for .tcz
-	if [ "$?" == "0" ]; then	# Extension exists but has no dependencies so create a tree file.
- 	   echo -e "$EXT.tcz\n" > "$EXT.tcz.tree"
-	else
-		echo "$TREE  not found."
-		exit 1
-	fi
+Ejemplos:
+  $(basename "$0") efibootmgr
+  $(basename "$0") nano
+  $(basename "$0") info
+
+Debe ejecutarse como root para poder asignar los archivos
+al usuario tc (UID ${OWNER_UID}) y grupo staff (GID ${OWNER_GID}).
+EOF
+}
+
+
+error() {
+    echo "ERROR: $*" >&2
+    exit 1
+}
+
+
+check_command() {
+    command -v "$1" >/dev/null 2>&1 \
+        || error "El comando '$1' no está instalado"
+}
+
+
+download() {
+    local file="$1"
+
+    if wget -q "${URL}/${file}"; then
+        echo "${file} descargado" >> "${LOG}"
+        chown "${OWNER_UID}:${OWNER_GID}" "${file}"
+        return 0
+    fi
+
+    rm -f "${file}"
+    return 1
+}
+
+
+# -----------------------------
+# Comprobaciones iniciales
+# -----------------------------
+
+if [ $# -eq 0 ]; then
+    usage
+    exit 1
 fi
 
-# awk '$1=$1' removes all whitespaces, sort -u sorts alphabetically and removes duplicate entries.
-awk '$1=$1' "$EXT$TYPE" | sort -u > Extension.list
-rm -rf "$EXT$TYPE"
 
-# Update the log file with a newline, timestamp, a newline, and the name of the extension being processed.
-echo -e "\n`date`\nProcessing $TREE" >> $LOG
+case "$1" in
+    -h|--help)
+        usage
+        exit 0
+        ;;
+esac
 
-for FILE in `cat Extension.list`
-do
-	if [ -f "$FILE" ]
-	then
-		echo "$FILE already downloaded." >> $LOG
-		continue
-	fi
 
-	# Fetch extension
-	wget -q "$URL$FILE" > /dev/null 2>&1
-	if [ "$?" != "0" ]
-	then
-		echo "$FILE download failed." >> $LOG
-	else
-		echo "$FILE downloaded." >> $LOG
-		# Change ownership. Numeric values used because foreign Linux box won't have tc:staff.
-		chown 1001:50 "$FILE"
-	fi
+if [ "$(id -u)" -ne 0 ]; then
+    error "Este programa debe ejecutarse como root. Utilice sudo."
+fi
 
-	# Fetch MD5
-	wget -q "$URL$FILE.md5.txt" > /dev/null 2>&1
-	if [ "$?" != "0" ]
-	then
-		echo "$FILE.md5.txt download failed." >> $LOG
-	else
-		echo "$FILE.md5.txt downloaded." >> $LOG
-		# Change ownership. Numeric values used because foreign Linux box won't have tc:staff.
-		chown 1001:50 "$FILE.md5.txt"
-	fi
 
-	# Fetch dependency file
-	wget -q "$URL$FILE.dep" > /dev/null 2>&1
-	if [ "$?" == "0" ]
-	then
-		echo "$FILE.dep downloaded." >> $LOG
-		# Change ownership. Numeric values used because foreign Linux box won't have tc:staff.
-		chown 1001:50 "$FILE.dep"
-	fi
+check_command wget
+check_command md5sum
+check_command awk
+check_command sort
 
-	# Verify MD%
-	md5sum -c "$FILE.md5.txt"
-	if [ "$?" != "0" ]
-	then
-		echo "$FILE md5 checksum failed." >> $LOG
-	fi
 
-done
+EXT="$1"
+TREE="${EXT}.tcz.tree"
 
-cd "$CURRENTDIR"
+
+# -----------------------------
+# Información del repositorio
+# -----------------------------
+
+if [ "${EXT}" = "info" ]; then
+    wget -qO- "${URL}/"
+    exit 0
+fi
+
+
+CURRENTDIR="$(pwd)"
+WORKDIR="${CURRENTDIR}/${EXT}"
+
+
+mkdir -p "${WORKDIR}" \
+    || error "No se pudo crear ${WORKDIR}"
+
+
+cd "${WORKDIR}" \
+    || error "No se pudo acceder a ${WORKDIR}"
+
+
+# -----------------------------
+# Obtener árbol de dependencias
+# -----------------------------
+
+if ! wget -q "${URL}/${TREE}"; then
+
+    rm -f "${TREE}"
+
+    if wget -q --spider "${URL}/${EXT}.tcz"; then
+        echo "${EXT}.tcz" > "${TREE}"
+    else
+        error "La extensión '${EXT}' no existe en el repositorio"
+    fi
+
+fi
+
+
+# Limpiar espacios y eliminar duplicados
+awk '{$1=$1};1' "${TREE}" | sort -u > Extension.list
+
+rm -f "${TREE}"
+
+
+{
+    echo
+    date
+    echo "Procesando extensión: ${EXT}"
+} >> "${LOG}"
+
+
+# -----------------------------
+# Descargar archivos
+# -----------------------------
+
+while IFS= read -r FILE; do
+
+    [ -z "${FILE}" ] && continue
+
+
+    if [ -f "${FILE}" ]; then
+        echo "${FILE} ya existe, se omite" >> "${LOG}"
+        continue
+    fi
+
+
+    # Archivo principal
+    if ! download "${FILE}"; then
+        echo "ERROR descargando ${FILE}" >> "${LOG}"
+        continue
+    fi
+
+
+    # Archivo MD5 (obligatorio)
+    if ! download "${FILE}.md5.txt"; then
+        echo "ERROR descargando ${FILE}.md5.txt" >> "${LOG}"
+        continue
+    fi
+
+
+    # Dependencias (opcional)
+    download "${FILE}.dep" || true
+
+
+    # Comprobar integridad
+    if md5sum -c "${FILE}.md5.txt"; then
+        echo "MD5 correcto para ${FILE}" >> "${LOG}"
+    else
+        echo "ERROR MD5 para ${FILE}" >> "${LOG}"
+    fi
+
+done < Extension.list
+
+
+cd "${CURRENTDIR}" \
+    || exit 1
+
 
 exit 0
