@@ -14,7 +14,7 @@ Está basado en el script original de Richard A. Rost (julio de 2019), ampliado 
 - **Menús interactivos** con cancelación (opción `0`), y salida limpia con `Ctrl+C` en cualquier momento.
 - **Uso no interactivo** mediante opciones `-v` y `-a` (ideal para scripts, cron o systemd timers).
 - **Descarga en el home del usuario** que invoca el script (con `sudo`, el del usuario original, no el de root), sin depender del directorio actual.
-- **Log de ejecución** (`tinycore-extensions-vVERSION.log`) junto al directorio de descargas, con registro del repositorio usado.
+- **Log de ejecución** (`tinycore-extensions-vVERSION-ARCH.log`) junto al directorio de descargas, con registro del repositorio usado.
 - **Código de salida** distinto de cero si hubo errores de descarga o MD5, apto para automatización.
 - Los archivos descargados se asignan al usuario `tc` (UID 1001) y grupo `staff` (GID 50), sin detenerse si no existen en el sistema.
 
@@ -78,7 +78,7 @@ sudo ./tce-fetch-ext info -v 15.x
 Las extensiones y sus dependencias se descargan todas juntas en el mismo directorio, dentro del **home del usuario que invoca el script** (con `sudo`, el del usuario original, no el de root), independientemente del directorio actual:
 
 ```
-~/tinycore-extensions-v15.x/
+~/tinycore-extensions-v15.x-x86_64/
 ├── nano.tcz
 ├── nano.tcz.md5.txt
 ├── nano.tcz.dep
@@ -92,9 +92,9 @@ Las extensiones y sus dependencias se descargan todas juntas en el mismo directo
 
 1. Comprueba que se ejecuta como root y que están las dependencias.
 2. Si no se indicaron `-v`/`-a`, lee la última versión publicada en la página principal del repositorio y sondea en paralelo las 5 últimas versiones y las arquitecturas disponibles, mostrando menús para elegir.
-3. Crea en el home del usuario el directorio `tinycore-extensions-vVERSIÓN` y descarga allí el `.tcz`, su `.md5.txt` y su `.dep` de cada extensión y de las dependencias del árbol; las que ya existen se omiten.
+3. Crea en el home del usuario el directorio `tinycore-extensions-vVERSIÓN-ARQUITECTURA` y descarga allí el `.tcz`, su `.md5.txt` y su `.dep` de cada extensión y de las dependencias del árbol; las que ya existen se omiten.
 4. Verifica el MD5 de cada archivo; los que fallan se eliminan y se contabilizan como error.
-5. Mantiene un registro en `~/tinycore-extensions-vVERSIÓN.log` (junto al directorio de descargas) y, por cada extensión, un archivo `EXTENSIÓN.Extension.list` con la lista de dependencias.
+5. Mantiene un registro en `~/tinycore-extensions-vVERSIÓN-ARQUITECTURA.log` (junto al directorio de descargas) y, por cada extensión, un archivo `EXTENSIÓN.Extension.list` con la lista de dependencias.
 
 ## Repositorio de extensiones
 
