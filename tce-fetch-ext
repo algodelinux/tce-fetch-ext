@@ -32,6 +32,10 @@ trap 'echo ""; echo "Operación cancelada por el usuario." >&2; exit 130' INT
 
 ADDR="http://tinycorelinux.net"
 
+# Opciones de wget: timeouts para no quedarse colgado indefinidamente
+# con un servidor lento o caído
+WGET_OPTS="-q --timeout=30 --tries=2"
+
 DEFAULT_TC="15.x"
 DEFAULT_ARCH="x86_64"
 
@@ -98,7 +102,7 @@ check_command() {
 # Devuelve en stdout el número de versión (p. ej. 17.1), vacío si no
 # se pudo determinar.
 latest_version() {
-    wget -qO- "${ADDR}/" 2>/dev/null \
+    wget ${WGET_OPTS}O- "${ADDR}/" 2>/dev/null \
         | grep -oiE 'latest version[^<]*<b[^>]*>[0-9]+(\.[0-9]+)?' \
         | grep -oE '[0-9]+(\.[0-9]+)?$' \
         | head -n 1
@@ -135,7 +139,7 @@ detect_versions() {
     {
         for n in $(seq "${first}" "${major}"); do
             (
-                if wget -q --spider "${ADDR}/${n}.x/" 2>/dev/null; then
+                if wget ${WGET_OPTS} --spider "${ADDR}/${n}.x/" 2>/dev/null; then
                     echo "${n}.x"
                 fi
             ) &
@@ -159,7 +163,7 @@ detect_arches() {
     {
         for a in x86 x86_64 armv6 armv7 aarch64; do
             (
-                if wget -q --spider "${ADDR}/${version}/${a}/tcz" 2>/dev/null; then
+                if wget ${WGET_OPTS} --spider "${ADDR}/${version}/${a}/tcz" 2>/dev/null; then
                     echo "${a}"
                 fi
             ) &
@@ -227,7 +231,9 @@ cancel_check() {
 download() {
     local file="$1"
 
-    if wget -q "${URL}/${file}"; then
+    echo "Descargando ${file}..." >&2
+
+    if wget ${WGET_OPTS} "${URL}/${file}"; then
         log "${file} descargado"
         # La asignación de propietario no es fatal: se registra el error
         if ! chown "${OWNER_UID}:${OWNER_GID}" "${file}" 2>>"${LOG}"; then
@@ -320,7 +326,7 @@ if [ -z "${TC}" ]; then
     fi
 else
     # Validar la versión indicada con una única petición
-    if ! wget -q --spider "${ADDR}/${TC}/" 2>/dev/null; then
+    if ! wget ${WGET_OPTS} --spider "${ADDR}/${TC}/" 2>/dev/null; then
         error "La versión '${TC}' no existe en el repositorio"
     fi
 fi
@@ -341,7 +347,7 @@ if [ -z "${ARCH}" ]; then
     fi
 else
     # Validar la arquitectura indicada con una única petición
-    if ! wget -q --spider "${ADDR}/${TC}/${ARCH}/tcz" 2>/dev/null; then
+    if ! wget ${WGET_OPTS} --spider "${ADDR}/${TC}/${ARCH}/tcz" 2>/dev/null; then
         error "La arquitectura '${ARCH}' no existe para ${TC}"
     fi
 fi
@@ -355,7 +361,7 @@ URL="${ADDR}/${TC}/${ARCH}/tcz"
 # -----------------------------
 
 if [ "${EXTENSIONS[0]}" = "info" ]; then
-    wget -qO- "${URL}/"
+    wget ${WGET_OPTS}O- "${URL}/"
     exit $?
 fi
 
@@ -365,6 +371,8 @@ fi
 # -----------------------------
 
 for EXT in "${EXTENSIONS[@]}"; do
+
+echo "Procesando extensión: ${EXT}" >&2
 
 TREE="${EXT}.tcz.tree"
 LIST="${EXT}.Extension.list"
@@ -385,11 +393,11 @@ cd "${WORKDIR}" \
 # Obtener árbol de dependencias
 # -----------------------------
 
-if ! wget -q "${URL}/${TREE}"; then
+if ! wget ${WGET_OPTS} "${URL}/${TREE}"; then
 
     rm -f "${TREE}"
 
-    if wget -q --spider "${URL}/${EXT}.tcz"; then
+    if wget ${WGET_OPTS} --spider "${URL}/${EXT}.tcz"; then
         echo "${EXT}.tcz" > "${TREE}"
     else
         echo "ERROR: la extensión '${EXT}' no existe en el repositorio ${URL}" >&2
