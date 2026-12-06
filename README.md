@@ -71,11 +71,28 @@ sudo ./tce-fetch-ext -v 15.x -a x86_64 nano vim efibootmgr
 sudo ./tce-fetch-ext info -v 15.x
 ```
 
+## Estructura de directorios
+
+Las extensiones se descargan en un directorio propio de la versión, `tinycore-extensions-vVERSIÓN`, creado en el directorio desde donde se ejecuta el script. Dentro, cada extensión tiene su propio subdirectorio:
+
+```
+tinycore-extensions-v15.x/
+├── nano/
+│   ├── nano.tcz
+│   ├── nano.tcz.md5.txt
+│   ├── nano.tcz.dep
+│   └── ... (dependencias)
+└── vim/
+    ├── vim.tcz
+    ├── vim.tcz.md5.txt
+    └── ...
+```
+
 ## Cómo funciona
 
 1. Comprueba que se ejecuta como root y que están las dependencias.
 2. Si no se indicaron `-v`/`-a`, lee la última versión publicada en la página principal del repositorio y sondea en paralelo las 5 últimas versiones y las arquitecturas disponibles, mostrando menús para elegir.
-3. Crea un directorio por extensión y descarga el `.tcz`, su `.md5.txt` y su `.dep` para cada dependencia del árbol.
+3. Crea el directorio `tinycore-extensions-vVERSIÓN` y, dentro, un subdirectorio por extensión, donde descarga el `.tcz`, su `.md5.txt` y su `.dep` para cada dependencia del árbol.
 4. Verifica el MD5 de cada archivo; los que fallan se eliminan y se contabilizan como error.
 5. Mantiene un registro en `Log.txt` y, por cada extensión, un archivo `EXTENSIÓN.Extension.list` con la lista de dependencias.
 
