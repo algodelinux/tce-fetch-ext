@@ -2,7 +2,8 @@
 # Script to download an extension and its dependencies written by Richard A. Rost July 7,2019
 # Modified by Esteban M. Navas Martín, Mar 2025 - dic 2026
 # The script downloads to a directory named tinycore-extensions-vVERSION in
-# the invoking user's home directory, creating a subdirectory for each extension.
+# the invoking user's home directory. All extensions and their dependencies
+# are kept together in that directory, without duplicates.
 # There are no Tinycore specific commands, variables, or directories required so it should work
 # on any Linux box.
 # Some error checking is done, though it might not be as thorough as it should be.
@@ -278,7 +279,6 @@ check_command sort
 check_command grep
 check_command sed
 check_command getent
-check_command find
 
 
 TC=""
@@ -389,7 +389,9 @@ TREE="${EXT}.tcz.tree"
 LIST="${EXT}.Extension.list"
 
 
-WORKDIR="${BASEDIR}/${EXT}"
+# Todas las extensiones se descargan juntas en BASEDIR,
+# sin duplicar dependencias comunes
+WORKDIR="${BASEDIR}"
 
 
 mkdir -p "${WORKDIR}" \
@@ -448,17 +450,6 @@ while IFS= read -r FILE; do
         continue
     fi
 
-    # Reutilizar dependencias ya descargadas en otra extensión de la
-    # misma versión (dentro de BASEDIR): enlazar en lugar de descargar.
-    FOUND="$(find "${BASEDIR}" -mindepth 2 -maxdepth 2 -name "${FILE}" -print -quit 2>/dev/null)"
-
-    if [ -n "${FOUND}" ]; then
-        if ln "${FOUND}" "${FILE}" 2>/dev/null || cp "${FOUND}" "${FILE}"; then
-            echo "Reutilizando ${FILE} (ya descargado)" >&2
-            log "${FILE} reutilizado desde ${FOUND}"
-            continue
-        fi
-    fi
 
     # Archivo principal
     if ! download "${FILE}"; then

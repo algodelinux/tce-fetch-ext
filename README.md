@@ -7,7 +7,7 @@ Está basado en el script original de Richard A. Rost (julio de 2019), ampliado 
 ## Características
 
 - Descarga una o varias extensiones y **todo su árbol de dependencias** (archivos `.tcz`, `.tcz.dep` y `.tcz.md5.txt`).
-- **Reutiliza dependencias ya descargadas**: si una dependencia ya existe en otra extensión de la misma versión, se enlaza (o copia) en lugar de volver a descargarla.
+- **Sin duplicados**: todas las extensiones y dependencias se descargan juntas en el mismo directorio; una dependencia común se descarga una sola vez y se omite si ya existe.
 - **Verificación de integridad MD5**; si un archivo está corrupto, se elimina para que se vuelva a descargar en la siguiente ejecución.
 - **Detección automática de versiones** disponibles en el repositorio (sondeo en paralelo de las 5 últimas versiones publicadas, respetuoso con el servidor).
 - **Detección de arquitecturas**: `x86`, `x86_64`, `armv6`, `armv7` y `aarch64`.
@@ -21,7 +21,7 @@ Está basado en el script original de Richard A. Rost (julio de 2019), ampliado 
 ## Requisitos
 
 - Bash 4 o superior
-- `wget`, `md5sum`, `awk`, `sort`, `grep`, `sed`, `getent`, `find`
+- `wget`, `md5sum`, `awk`, `sort`, `grep`, `sed`, `getent`
 - Ejecución como **root** (necesario para `chown`)
 
 ## Instalación rápida
@@ -75,27 +75,25 @@ sudo ./tce-fetch-ext info -v 15.x
 
 ## Estructura de descargas
 
-Las extensiones se descargan siempre en el **home del usuario que invoca el script** (con `sudo`, el del usuario original, no el de root), independientemente del directorio actual:
+Las extensiones y sus dependencias se descargan todas juntas en el mismo directorio, dentro del **home del usuario que invoca el script** (con `sudo`, el del usuario original, no el de root), independientemente del directorio actual:
 
 ```
 ~/tinycore-extensions-v15.x/
 ├── Log.txt
-├── nano/
-│   ├── nano.tcz
-│   ├── nano.tcz.md5.txt
-│   ├── nano.tcz.dep
-│   └── ... (dependencias)
-└── vim/
-    ├── vim.tcz
-    ├── vim.tcz.md5.txt
-    └── ...
+├── nano.tcz
+├── nano.tcz.md5.txt
+├── nano.tcz.dep
+├── vim.tcz
+├── vim.tcz.md5.txt
+├── vim.tcz.dep
+└── ... (dependencias comunes, una sola vez cada una)
 ```
 
 ## Cómo funciona
 
 1. Comprueba que se ejecuta como root y que están las dependencias.
 2. Si no se indicaron `-v`/`-a`, lee la última versión publicada en la página principal del repositorio y sondea en paralelo las 5 últimas versiones y las arquitecturas disponibles, mostrando menús para elegir.
-3. Crea en el home del usuario el directorio `tinycore-extensions-vVERSIÓN` y, dentro, un subdirectorio por extensión, donde descarga el `.tcz`, su `.md5.txt` y su `.dep` para cada dependencia del árbol.
+3. Crea en el home del usuario el directorio `tinycore-extensions-vVERSIÓN` y descarga allí el `.tcz`, su `.md5.txt` y su `.dep` de cada extensión y de las dependencias del árbol; las que ya existen se omiten.
 4. Verifica el MD5 de cada archivo; los que fallan se eliminan y se contabilizan como error.
 5. Mantiene un registro en `Log.txt` y, por cada extensión, un archivo `EXTENSIÓN.Extension.list` con la lista de dependencias.
 
