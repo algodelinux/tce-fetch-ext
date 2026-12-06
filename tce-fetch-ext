@@ -1,60 +1,73 @@
 #!/bin/bash
 # Script to download an extension and its dependencies written by Richard A. Rost July 7,2019
-# Modified by Esteban M. Navas Martín, Mar 2025 - jun 2026
+# Modified by Esteban M. Navas Martín, Mar 2025 - dic 2026
 # The script downloads to the directory you are in when you start the script.
 # It creates a directory with the extension name passed as parameter
 # There are no Tinycore specific commands, variables, or directories required so it should work
 # on any Linux box.
 # Some error checking is done, though it might not be as thorough as it should be.
 # The script downloads the  .tcz,  .tcz.dep,  and  .tcz.md5.txt  files for each extension.
-# MD5 is verified.
-# File ownership is changed to tc:staff.
-# A running timestamped log is kept in  ./Log.txt
-# ./Extension.list  is a sorted  .tree  file with duplicates removed of the last extension downloaded.
+# MD5 is verified; a failed file is removed so it is re-downloaded on the next run.
+# File ownership is changed to tc:staff (errors are logged, not fatal).
+# A running timestamped log is kept in ./Log.txt in the starting directory.
+# Extension.list is a sorted  .tree  file with duplicates removed of the last extension downloaded.
 #
 # Usage:
 #
-#	tce-fetch-ext ExtensionName	Fetches the extension and its dependencies. ExtensionName is
+#	tce-fetch-ext [-v VERSION] [-a ARCH] ExtensionName
+#			Fetches the extension and its dependencies. ExtensionName is
 #					case sensitive and should NOT include the  .tcz  extension.
+#			If -v or -a are omitted, the available versions/architectures in the
+#			repository are detected and a menu is shown to choose one.
 #
 # Verifica la integridad mediante MD5.
 # Cambia la propiedad de los archivos a tc:staff (UID 1001, GID 50).
-#
+# Devuelve un código de salida distinto de cero si hubo errores de descarga o MD5.
 
 set -o nounset
 set -o pipefail
 
-ADDR="http://tinycorelinux.net"
-TC="15.x"
-ARCH="x86_64"
+# Salir de forma ordenada con Ctrl+C
+trap 'echo ""; echo "Operación cancelada por el usuario." >&2; exit 130' INT
 
-URL="${ADDR}/${TC}/${ARCH}/tcz"
+ADDR="http://tinycorelinux.net"
+
+DEFAULT_TC="15.x"
+DEFAULT_ARCH="x86_64"
 
 OWNER_UID=1001
 OWNER_GID=50
 
-LOG="Log.txt"
+CURRENTDIR="$(pwd)"
+LOG="${CURRENTDIR}/Log.txt"
+
+FAILURES=0
 
 
 usage() {
 cat <<EOF
 Uso:
-  $(basename "$0") EXTENSION
-  $(basename "$0") info
+  $(basename "$0") [-v VERSION] [-a ARQUITECTURA] EXTENSION [EXTENSION ...]
+  $(basename "$0") info [-v VERSION] [-a ARQUITECTURA]
   $(basename "$0") -h | --help
 
 Descripción:
-  Descarga una extensión TinyCore (.tcz) y todas sus dependencias.
+  Descarga una o varias extensiones TinyCore (.tcz) con todas sus
+  dependencias.
 
-Parámetros:
-  EXTENSION   Nombre de la extensión sin la extensión .tcz
-  info        Muestra el contenido del repositorio
-  -h --help   Muestra esta ayuda
+Opciones:
+  -v VERSION         Versión de TinyCore (p. ej. 15.x). Si se omite, se detectan
+                     las disponibles y se muestra un menú.
+  -a ARQUITECTURA    Arquitectura (x86, x86_64, armv6, armv7, aarch64).
+                     Si se omite, se detectan las disponibles y se muestra un menú.
+  EXTENSION...       Nombres de las extensiones sin la extensión .tcz
+  info               Muestra el contenido del repositorio
+  -h --help          Muestra esta ayuda
 
 Ejemplos:
   $(basename "$0") efibootmgr
-  $(basename "$0") nano
-  $(basename "$0") info
+  $(basename "$0") -v 14.x -a x86 nano vim
+  $(basename "$0") info -v 15.x
 
 Debe ejecutarse como root para poder asignar los archivos
 al usuario tc (UID ${OWNER_UID}) y grupo staff (GID ${OWNER_GID}).
@@ -68,9 +81,146 @@ error() {
 }
 
 
+log() {
+    echo "$*" >> "${LOG}"
+}
+
+
 check_command() {
     command -v "$1" >/dev/null 2>&1 \
         || error "El comando '$1' no está instalado"
+}
+
+
+# Detecta la última versión publicada leyendo la página principal
+# del repositorio, que incluye una línea del tipo:
+#   The latest version: <b>17.1</b>
+# Devuelve en stdout el número de versión (p. ej. 17.1), vacío si no
+# se pudo determinar.
+latest_version() {
+    wget -qO- "${ADDR}/" 2>/dev/null \
+        | grep -oiE 'latest version[^<]*<b[^>]*>[0-9]+(\.[0-9]+)?' \
+        | grep -oE '[0-9]+(\.[0-9]+)?$' \
+        | head -n 1
+}
+
+
+# Detecta las versiones disponibles en el repositorio.
+# La raíz de tinycorelinux.net es una página web (no un índice de
+# directorios), así que se comprueba directamente qué directorios
+# N.x existen (http://tinycorelinux.net/N.x/ARQUITECTURA/tcz/).
+# El rango de sondeo se limita a las 5 versiones más recientes:
+# desde (última - 4) hasta la última versión publicada (indicada
+# en la página principal), para no sondear de más.
+# Los sondeos se lanzan en paralelo para no esperar el tiempo
+# de cada petición individual (el servidor puede ser lento):
+# el coste total es el de la petición más lenta, no la suma.
+# Devuelve en stdout las versiones existentes ordenadas.
+detect_versions() {
+    local latest major n
+
+    latest="$(latest_version)"
+
+    if [ -z "${latest}" ]; then
+        # Sin la página principal no sabemos el límite superior:
+        # no sondeamos nada y se usará la versión por defecto.
+        return 1
+    fi
+
+    major="${latest%%.*}"
+
+    first=$((major - 4))
+    [ "${first}" -lt 1 ] && first=1
+
+    {
+        for n in $(seq "${first}" "${major}"); do
+            (
+                if wget -q --spider "${ADDR}/${n}.x/" 2>/dev/null; then
+                    echo "${n}.x"
+                fi
+            ) &
+        done
+
+        wait
+    } | sort -uV
+}
+
+
+# Detecta las arquitecturas disponibles para una versión,
+# comprobando qué directorios tcz existen
+# (http://tinycorelinux.net/VERSION/ARQUITECTURA/tcz/).
+# Los sondeos se lanzan en paralelo para no esperar el tiempo
+# de cada petición individual (el servidor puede ser lento).
+# Uso: detect_arches VERSION
+detect_arches() {
+    local version="$1"
+    local a
+
+    {
+        for a in x86 x86_64 armv6 armv7 aarch64; do
+            (
+                if wget -q --spider "${ADDR}/${version}/${a}/tcz" 2>/dev/null; then
+                    echo "${a}"
+                fi
+            ) &
+        done
+
+        wait
+    } | sort -uV
+}
+
+
+# Menú de selección genérico.
+# Uso: choose "Mensaje" "VALOR1 VALOR2 ..."
+# Devuelve la opción elegida, o la cadena "CANCEL" si el usuario cancela.
+choose() {
+    local prompt="$1"
+    shift
+    local options=("$@")
+    local i
+
+    if [ "${#options[@]}" -eq 0 ]; then
+        return 1
+    fi
+
+    if [ "${#options[@]}" -eq 1 ]; then
+        echo "${options[0]}"
+        return 0
+    fi
+
+    echo "${prompt}" >&2
+    i=1
+    for opt in "${options[@]}"; do
+        echo "  ${i}) ${opt}" >&2
+        i=$((i + 1))
+    done
+
+    local choice
+    while true; do
+        printf "Seleccione [1-%d] (0 para cancelar): " "${#options[@]}" >&2
+        read -r choice
+        if [ "${choice}" = "0" ]; then
+            echo "CANCEL"
+            return 0
+        fi
+        if [[ "${choice}" =~ ^[0-9]+$ ]] \
+            && [ "${choice}" -ge 1 ] \
+            && [ "${choice}" -le "${#options[@]}" ]; then
+            break
+        fi
+        echo "Opción no válida." >&2
+    done
+
+    echo "${options[$((choice - 1))]}"
+}
+
+# Comprueba si el resultado de choose() fue una cancelación
+# y termina el script de forma limpia en ese caso.
+cancel_check() {
+    if [ "$1" = "CANCEL" ]; then
+        echo "Operación cancelada por el usuario." >&2
+        exit 0
+    fi
 }
 
 
@@ -78,8 +228,11 @@ download() {
     local file="$1"
 
     if wget -q "${URL}/${file}"; then
-        echo "${file} descargado" >> "${LOG}"
-        chown "${OWNER_UID}:${OWNER_GID}" "${file}"
+        log "${file} descargado"
+        # La asignación de propietario no es fatal: se registra el error
+        if ! chown "${OWNER_UID}:${OWNER_GID}" "${file}" 2>>"${LOG}"; then
+            log "AVISO: no se pudo cambiar el propietario de ${file} (¿existen UID ${OWNER_UID} y GID ${OWNER_GID}?)"
+        fi
         return 0
     fi
 
@@ -92,20 +245,15 @@ download() {
 # Comprobaciones iniciales
 # -----------------------------
 
-if [ $# -eq 0 ]; then
-    usage
-    exit 1
-fi
+# La ayuda no requiere root
+for arg in "$@"; do
+    case "${arg}" in
+        -h|--help) usage; exit 0 ;;
+    esac
+done
 
-
-case "$1" in
-    -h|--help)
-        usage
-        exit 0
-        ;;
-esac
-
-
+# Comprobar primero que se ejecuta como root,
+# antes de cualquier otra comprobación
 if [ "$(id -u)" -ne 0 ]; then
     error "Este programa debe ejecutarse como root. Utilice sudo."
 fi
@@ -115,23 +263,113 @@ check_command wget
 check_command md5sum
 check_command awk
 check_command sort
+check_command grep
+check_command sed
 
 
-EXT="$1"
-TREE="${EXT}.tcz.tree"
+TC=""
+ARCH=""
+
+while getopts ":v:a:h" opt; do
+    case "${opt}" in
+        v)  TC="${OPTARG}" ;;
+        a)  ARCH="${OPTARG}" ;;
+        h)  usage; exit 0 ;;
+        \?) usage; exit 1 ;;
+        :)  echo "ERROR: la opción -${OPTARG} requiere un argumento" >&2; usage; exit 1 ;;
+    esac
+done
+shift $((OPTIND - 1))
+
+if [ $# -eq 0 ]; then
+    usage
+    exit 1
+fi
+
+
+EXTENSIONS=("$@")
+
+
+# -----------------------------
+# Selección de versión y arquitectura
+# -----------------------------
+# Para no penalizar al servidor (que puede ser lento), el sondeo
+# completo solo se hace cuando hay que mostrar un menú. Si el
+# usuario indicó la versión o arquitectura, se valida esa única
+# opción con una sola petición.
+
+if [ -z "${TC}" ]; then
+    # Detectar versiones disponibles en el repositorio (directorios N.x)
+    mapfile -t VERSIONS < <(detect_versions)
+
+    if [ "${#VERSIONS[@]}" -eq 0 ]; then
+        TC="${DEFAULT_TC}"
+        echo "AVISO: no se pudieron detectar las versiones del repositorio, usando ${TC}" >&2
+    else
+        # Marcar la última versión publicada en el menú
+        # (es el último elemento de la lista, que va ordenada)
+        disp=("${VERSIONS[@]}")
+        last_idx=$((${#VERSIONS[@]} - 1))
+        disp["${last_idx}"]="${VERSIONS[${last_idx}]} (última)"
+
+        TC="$(choose "Versiones disponibles:" "${disp[@]}")" \
+            || error "No se pudo seleccionar la versión"
+        cancel_check "${TC}"
+        TC="${TC% (última)}"
+        echo "Versión seleccionada: ${TC}" >&2
+    fi
+else
+    # Validar la versión indicada con una única petición
+    if ! wget -q --spider "${ADDR}/${TC}/" 2>/dev/null; then
+        error "La versión '${TC}' no existe en el repositorio"
+    fi
+fi
+
+
+if [ -z "${ARCH}" ]; then
+    # Detectar arquitecturas disponibles para la versión elegida
+    mapfile -t ARCHES < <(detect_arches "${TC}")
+
+    if [ "${#ARCHES[@]}" -eq 0 ]; then
+        ARCH="${DEFAULT_ARCH}"
+        echo "AVISO: no se pudieron detectar arquitecturas, usando ${ARCH}" >&2
+    else
+        ARCH="$(choose "Arquitecturas disponibles para ${TC}:" "${ARCHES[@]}")" \
+            || error "No se pudo seleccionar la arquitectura"
+        cancel_check "${ARCH}"
+        echo "Arquitectura seleccionada: ${ARCH}" >&2
+    fi
+else
+    # Validar la arquitectura indicada con una única petición
+    if ! wget -q --spider "${ADDR}/${TC}/${ARCH}/tcz" 2>/dev/null; then
+        error "La arquitectura '${ARCH}' no existe para ${TC}"
+    fi
+fi
+
+
+URL="${ADDR}/${TC}/${ARCH}/tcz"
 
 
 # -----------------------------
 # Información del repositorio
 # -----------------------------
 
-if [ "${EXT}" = "info" ]; then
+if [ "${EXTENSIONS[0]}" = "info" ]; then
     wget -qO- "${URL}/"
-    exit 0
+    exit $?
 fi
 
 
-CURRENTDIR="$(pwd)"
+# -----------------------------
+# Procesar cada extensión solicitada
+# -----------------------------
+
+for EXT in "${EXTENSIONS[@]}"; do
+
+TREE="${EXT}.tcz.tree"
+LIST="${EXT}.Extension.list"
+
+
 WORKDIR="${CURRENTDIR}/${EXT}"
 
 
@@ -154,14 +392,17 @@ if ! wget -q "${URL}/${TREE}"; then
     if wget -q --spider "${URL}/${EXT}.tcz"; then
         echo "${EXT}.tcz" > "${TREE}"
     else
-        error "La extensión '${EXT}' no existe en el repositorio"
+        echo "ERROR: la extensión '${EXT}' no existe en el repositorio ${URL}" >&2
+        log "ERROR: la extensión '${EXT}' no existe en el repositorio ${URL}"
+        FAILURES=$((FAILURES + 1))
+        continue
     fi
 
 fi
 
 
 # Limpiar espacios y eliminar duplicados
-awk '{$1=$1};1' "${TREE}" | sort -u > Extension.list
+awk '{$1=$1};1' "${TREE}" | sort -u > "${LIST}"
 
 rm -f "${TREE}"
 
@@ -169,6 +410,7 @@ rm -f "${TREE}"
 {
     echo
     date
+    echo "Repositorio: ${URL}"
     echo "Procesando extensión: ${EXT}"
 } >> "${LOG}"
 
@@ -183,41 +425,50 @@ while IFS= read -r FILE; do
 
 
     if [ -f "${FILE}" ]; then
-        echo "${FILE} ya existe, se omite" >> "${LOG}"
+        log "${FILE} ya existe, se omite"
         continue
     fi
-
 
     # Archivo principal
     if ! download "${FILE}"; then
-        echo "ERROR descargando ${FILE}" >> "${LOG}"
+        log "ERROR descargando ${FILE}"
+        FAILURES=$((FAILURES + 1))
         continue
     fi
-
 
     # Archivo MD5 (obligatorio)
     if ! download "${FILE}.md5.txt"; then
-        echo "ERROR descargando ${FILE}.md5.txt" >> "${LOG}"
+        log "ERROR descargando ${FILE}.md5.txt"
+        FAILURES=$((FAILURES + 1))
         continue
     fi
 
-
-    # Dependencias (opcional)
+    # Dependencias (opcional): se descarga el .dep como referencia,
+    # el árbol de dependencias ya viene en el .tree
     download "${FILE}.dep" || true
 
 
     # Comprobar integridad
-    if md5sum -c "${FILE}.md5.txt"; then
-        echo "MD5 correcto para ${FILE}" >> "${LOG}"
+    if md5sum -c "${FILE}.md5.txt" >>"${LOG}" 2>&1; then
+        log "MD5 correcto para ${FILE}"
     else
-        echo "ERROR MD5 para ${FILE}" >> "${LOG}"
+        log "ERROR MD5 para ${FILE}: se elimina el archivo corrupto"
+        rm -f "${FILE}" "${FILE}.md5.txt"
+        FAILURES=$((FAILURES + 1))
     fi
 
-done < Extension.list
+done < "${LIST}"
 
 
 cd "${CURRENTDIR}" \
     || exit 1
 
+done
+
+
+if [ "${FAILURES}" -gt 0 ]; then
+    echo "ERROR: ${FAILURES} archivo(s) con problemas. Revise ${LOG}" >&2
+    exit 1
+fi
 
 exit 0
