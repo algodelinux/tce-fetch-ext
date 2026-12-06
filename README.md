@@ -7,6 +7,7 @@ Está basado en el script original de Richard A. Rost (julio de 2019), ampliado 
 ## Características
 
 - Descarga una o varias extensiones y **todo su árbol de dependencias** (archivos `.tcz`, `.tcz.dep` y `.tcz.md5.txt`).
+- **Reutiliza dependencias ya descargadas**: si una dependencia ya existe en otra extensión de la misma versión, se enlaza (o copia) en lugar de volver a descargarla.
 - **Verificación de integridad MD5**; si un archivo está corrupto, se elimina para que se vuelva a descargar en la siguiente ejecución.
 - **Detección automática de versiones** disponibles en el repositorio (sondeo en paralelo de las 5 últimas versiones publicadas, respetuoso con el servidor).
 - **Detección de arquitecturas**: `x86`, `x86_64`, `armv6`, `armv7` y `aarch64`.
@@ -20,7 +21,7 @@ Está basado en el script original de Richard A. Rost (julio de 2019), ampliado 
 ## Requisitos
 
 - Bash 4 o superior
-- `wget`, `md5sum`, `awk`, `sort`, `grep`, `sed`, `getent`
+- `wget`, `md5sum`, `awk`, `sort`, `grep`, `sed`, `getent`, `find`
 - Ejecución como **root** (necesario para `chown`)
 
 ## Instalación rápida

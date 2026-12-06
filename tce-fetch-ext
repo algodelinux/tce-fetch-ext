@@ -278,6 +278,7 @@ check_command sort
 check_command grep
 check_command sed
 check_command getent
+check_command find
 
 
 TC=""
@@ -445,6 +446,18 @@ while IFS= read -r FILE; do
     if [ -f "${FILE}" ]; then
         log "${FILE} ya existe, se omite"
         continue
+    fi
+
+    # Reutilizar dependencias ya descargadas en otra extensión de la
+    # misma versión (dentro de BASEDIR): enlazar en lugar de descargar.
+    FOUND="$(find "${BASEDIR}" -mindepth 2 -maxdepth 2 -name "${FILE}" -print -quit 2>/dev/null)"
+
+    if [ -n "${FOUND}" ]; then
+        if ln "${FOUND}" "${FILE}" 2>/dev/null || cp "${FOUND}" "${FILE}"; then
+            echo "Reutilizando ${FILE} (ya descargado)" >&2
+            log "${FILE} reutilizado desde ${FOUND}"
+            continue
+        fi
     fi
 
     # Archivo principal
