@@ -22,6 +22,24 @@ Está basado en el script original de Richard A. Rost (julio de 2019), ampliado 
 - `wget`, `md5sum`, `awk`, `sort`, `grep`, `sed`
 - Ejecución como **root** (necesario para `chown`)
 
+## Instalación rápida
+
+Sin necesidad de clonar el repositorio:
+
+```bash
+wget https://raw.githubusercontent.com/algodelinux/tce-fetch-ext/main/tce-fetch-ext
+chmod +x tce-fetch-ext
+sudo ./tce-fetch-ext nano
+```
+
+O clonando el repositorio:
+
+```bash
+git clone https://github.com/algodelinux/tce-fetch-ext.git
+cd tce-fetch-ext
+sudo ./tce-fetch-ext nano
+```
+
 ## Uso
 
 ```
