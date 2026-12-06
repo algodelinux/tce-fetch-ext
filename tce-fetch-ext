@@ -1,16 +1,15 @@
 #!/bin/bash
 # Script to download an extension and its dependencies written by Richard A. Rost July 7,2019
 # Modified by Esteban M. Navas Martín, Mar 2025 - dic 2026
-# The script runs from the directory you are in when you start it.
-# It downloads to a directory named tinycore-extensions-vVERSION in the
-# starting directory, creating a subdirectory for each extension.
+# The script downloads to a directory named tinycore-extensions-vVERSION in
+# the invoking user's home directory, creating a subdirectory for each extension.
 # There are no Tinycore specific commands, variables, or directories required so it should work
 # on any Linux box.
 # Some error checking is done, though it might not be as thorough as it should be.
 # The script downloads the  .tcz,  .tcz.dep,  and  .tcz.md5.txt  files for each extension.
 # MD5 is verified; a failed file is removed so it is re-downloaded on the next run.
 # File ownership is changed to tc:staff (errors are logged, not fatal).
-# A running timestamped log is kept in ./Log.txt in the starting directory.
+# A running timestamped log is kept in Log.txt in the invoking user's home directory.
 # Extension.list is a sorted .tree file with duplicates removed of the last extension downloaded.
 #
 # Usage:
@@ -43,7 +42,13 @@ DEFAULT_ARCH="x86_64"
 OWNER_UID=1001
 OWNER_GID=50
 
-CURRENTDIR="$(pwd)"
+# Directorio de descarga: el home del usuario que invoca el script.
+# Con sudo, se usa el home del usuario original (SUDO_USER), no el de root.
+CURRENTDIR="$(getent passwd "${SUDO_USER:-$(id -un)}" | cut -d: -f6)"
+
+if [ -z "${CURRENTDIR}" ]; then
+    CURRENTDIR="${HOME}"
+fi
 LOG="${CURRENTDIR}/Log.txt"
 
 FAILURES=0
@@ -272,6 +277,7 @@ check_command awk
 check_command sort
 check_command grep
 check_command sed
+check_command getent
 
 
 TC=""

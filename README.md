@@ -12,14 +12,15 @@ Está basado en el script original de Richard A. Rost (julio de 2019), ampliado 
 - **Detección de arquitecturas**: `x86`, `x86_64`, `armv6`, `armv7` y `aarch64`.
 - **Menús interactivos** con cancelación (opción `0`), y salida limpia con `Ctrl+C` en cualquier momento.
 - **Uso no interactivo** mediante opciones `-v` y `-a` (ideal para scripts, cron o systemd timers).
-- **Log de ejecución** (`Log.txt`) en el directorio de origen, con registro del repositorio usado.
+- **Descarga en el home del usuario** que invoca el script (con `sudo`, el del usuario original, no el de root), sin depender del directorio actual.
+- **Log de ejecución** (`Log.txt`) junto a las descargas, con registro del repositorio usado.
 - **Código de salida** distinto de cero si hubo errores de descarga o MD5, apto para automatización.
 - Los archivos descargados se asignan al usuario `tc` (UID 1001) y grupo `staff` (GID 50), sin detenerse si no existen en el sistema.
 
 ## Requisitos
 
 - Bash 4 o superior
-- `wget`, `md5sum`, `awk`, `sort`, `grep`, `sed`
+- `wget`, `md5sum`, `awk`, `sort`, `grep`, `sed`, `getent`
 - Ejecución como **root** (necesario para `chown`)
 
 ## Instalación rápida
@@ -71,12 +72,13 @@ sudo ./tce-fetch-ext -v 15.x -a x86_64 nano vim efibootmgr
 sudo ./tce-fetch-ext info -v 15.x
 ```
 
-## Estructura de directorios
+## Estructura de descargas
 
-Las extensiones se descargan en un directorio propio de la versión, `tinycore-extensions-vVERSIÓN`, creado en el directorio desde donde se ejecuta el script. Dentro, cada extensión tiene su propio subdirectorio:
+Las extensiones se descargan siempre en el **home del usuario que invoca el script** (con `sudo`, el del usuario original, no el de root), independientemente del directorio actual:
 
 ```
-tinycore-extensions-v15.x/
+~/tinycore-extensions-v15.x/
+├── Log.txt
 ├── nano/
 │   ├── nano.tcz
 │   ├── nano.tcz.md5.txt
@@ -92,7 +94,7 @@ tinycore-extensions-v15.x/
 
 1. Comprueba que se ejecuta como root y que están las dependencias.
 2. Si no se indicaron `-v`/`-a`, lee la última versión publicada en la página principal del repositorio y sondea en paralelo las 5 últimas versiones y las arquitecturas disponibles, mostrando menús para elegir.
-3. Crea el directorio `tinycore-extensions-vVERSIÓN` y, dentro, un subdirectorio por extensión, donde descarga el `.tcz`, su `.md5.txt` y su `.dep` para cada dependencia del árbol.
+3. Crea en el home del usuario el directorio `tinycore-extensions-vVERSIÓN` y, dentro, un subdirectorio por extensión, donde descarga el `.tcz`, su `.md5.txt` y su `.dep` para cada dependencia del árbol.
 4. Verifica el MD5 de cada archivo; los que fallan se eliminan y se contabilizan como error.
 5. Mantiene un registro en `Log.txt` y, por cada extensión, un archivo `EXTENSIÓN.Extension.list` con la lista de dependencias.
 
