@@ -109,7 +109,7 @@ check_command() {
 # Devuelve en stdout el número de versión (p. ej. 17.1), vacío si no
 # se pudo determinar.
 latest_version() {
-    wget ${WGET_OPTS}O- "${ADDR}/" 2>/dev/null \
+    wget ${WGET_OPTS} -O- "${ADDR}/" 2>/dev/null \
         | grep -oiE 'latest version[^<]*<b[^>]*>[0-9]+(\.[0-9]+)?' \
         | grep -oE '[0-9]+(\.[0-9]+)?$' \
         | head -n 1
@@ -372,7 +372,7 @@ BASEDIR="${CURRENTDIR}/tinycore-extensions-v${TC}"
 # -----------------------------
 
 if [ "${EXTENSIONS[0]}" = "info" ]; then
-    wget ${WGET_OPTS}O- "${URL}/"
+    wget ${WGET_OPTS} -O- "${URL}/"
     exit $?
 fi
 
