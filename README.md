@@ -1,2 +1,70 @@
 # tce-fetch-ext
-Script para descargar extensiones de Tiny Core y sus dependencias
+
+Script en Bash para descargar extensiones de Tiny Core Linux (.tcz) junto con todas sus dependencias, desde cualquier distribución GNU/Linux (no requiere comandos ni directorios específicos de TinyCore).
+
+Está basado en el script original de Richard A. Rost (julio de 2019), ampliado con detección automática de versiones y arquitecturas, menús interactivos y múltiples correcciones.
+
+## Características
+
+- Descarga una o varias extensiones y **todo su árbol de dependencias** (archivos `.tcz`, `.tcz.dep` y `.tcz.md5.txt`).
+- **Verificación de integridad MD5**; si un archivo está corrupto, se elimina para que se vuelva a descargar en la siguiente ejecución.
+- **Detección automática de versiones** disponibles en el repositorio (sondeo en paralelo de las 5 últimas versiones publicadas, respetuoso con el servidor).
+- **Detección de arquitecturas**: `x86`, `x86_64`, `armv6`, `armv7` y `aarch64`.
+- **Menús interactivos** con cancelación (opción `0`), y salida limpia con `Ctrl+C` en cualquier momento.
+- **Uso no interactivo** mediante opciones `-v` y `-a` (ideal para scripts, cron o systemd timers).
+- **Log de ejecución** (`Log.txt`) en el directorio de origen, con registro del repositorio usado.
+- **Código de salida** distinto de cero si hubo errores de descarga o MD5, apto para automatización.
+- Los archivos descargados se asignan al usuario `tc` (UID 1001) y grupo `staff` (GID 50), sin detenerse si no existen en el sistema.
+
+## Requisitos
+
+- Bash 4 o superior
+- `wget`, `md5sum`, `awk`, `sort`, `grep`, `sed`
+- Ejecución como **root** (necesario para `chown`)
+
+## Uso
+
+```
+tce-fetch-ext [-v VERSIÓN] [-a ARQUITECTURA] EXTENSIÓN [EXTENSIÓN ...]
+tce-fetch-ext info [-v VERSIÓN] [-a ARQUITECTURA]
+tce-fetch-ext -h | --help
+```
+
+### Opciones
+
+| Opción | Descripción |
+|---|---|
+| `-v VERSIÓN` | Versión de TinyCore (p. ej. `15.x`). Si se omite, se detectan las disponibles y se muestra un menú. |
+| `-a ARQUITECTURA` | Arquitectura (`x86`, `x86_64`, `armv6`, `armv7`, `aarch64`). Si se omite, se detectan las disponibles y se muestra un menú. |
+| `EXTENSIÓN...` | Nombres de las extensiones, sin la extensión `.tcz` (distinguen mayúsculas). |
+| `info` | Muestra el contenido del repositorio. |
+| `-h`, `--help` | Muestra la ayuda. |
+
+### Ejemplos
+
+```bash
+# Descargar nano (menús interactivos de versión y arquitectura)
+sudo ./tce-fetch-ext nano
+
+# Descargar varias extensiones, versión y arquitectura fijadas
+sudo ./tce-fetch-ext -v 15.x -a x86_64 nano vim efibootmgr
+
+# Ver el contenido del repositorio de la versión 15.x
+sudo ./tce-fetch-ext info -v 15.x
+```
+
+## Cómo funciona
+
+1. Comprueba que se ejecuta como root y que están las dependencias.
+2. Si no se indicaron `-v`/`-a`, lee la última versión publicada en la página principal del repositorio y sondea en paralelo las 5 últimas versiones y las arquitecturas disponibles, mostrando menús para elegir.
+3. Crea un directorio por extensión y descarga el `.tcz`, su `.md5.txt` y su `.dep` para cada dependencia del árbol.
+4. Verifica el MD5 de cada archivo; los que fallan se eliminan y se contabilizan como error.
+5. Mantiene un registro en `Log.txt` y, por cada extensión, un archivo `EXTENSIÓN.Extension.list` con la lista de dependencias.
+
+## Repositorio de extensiones
+
+Los archivos se descargan de [http://tinycorelinux.net/VERSIÓN/ARQUITECTURA/tcz/](http://tinycorelinux.net/).
+
+## Licencia y créditos
+
+Script original de Richard A. Rost (julio de 2019). Modificado y mantenido por Esteban M. Navas Martín (2025-2026).
