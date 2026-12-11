@@ -13,7 +13,6 @@
 # File ownership is changed to tc:staff (errors are logged, not fatal).
 # A running timestamped log is kept in tinycore-extensions-vVERSION-ARCH.log
 # next to the download directory.
-# Extension.list is a sorted .tree file with duplicates removed of the last extension downloaded.
 #
 # Usage:
 #
@@ -405,7 +404,6 @@ for EXT in "${EXTENSIONS[@]}"; do
 echo "Procesando extensión: ${EXT}" >&2
 
 TREE="${EXT}.tcz.tree"
-LIST="${EXT}.Extension.list"
 
 
 # Todas las extensiones se descargan juntas en BASEDIR,
@@ -439,12 +437,6 @@ if ! wget ${WGET_OPTS} "${URL}/${TREE}"; then
     fi
 
 fi
-
-
-# Limpiar espacios y eliminar duplicados
-awk '{$1=$1};1' "${TREE}" | sort -u > "${LIST}"
-
-rm -f "${TREE}"
 
 
 {
@@ -502,7 +494,9 @@ while IFS= read -r FILE; do
     # El .md5.txt solo se usa para verificar: no se conserva
     rm -f "${FILE}.md5.txt"
 
-done < "${LIST}"
+done < <(awk '{$1=$1};1' "${TREE}" | sort -u)
+
+rm -f "${TREE}"
 
 
 cd "${CURRENTDIR}" \
