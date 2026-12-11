@@ -98,8 +98,8 @@ Las extensiones y sus dependencias se descargan todas juntas en el mismo directo
 1. Comprueba que se ejecuta como root y que están las dependencias.
 2. Si no se indicó `-v`, sondea en paralelo los directorios de las versiones del repositorio (5.x a 30.x) y muestra un menú con las 5 más recientes; si no se indicó `-a`, sondea las arquitecturas disponibles para la versión elegida.
 3. Si un parámetro es un archivo (p. ej. `onboot.lst`), lo expande como lista de extensiones, una por línea.
-4. Crea en el home del usuario el directorio `tinycore-extensions-vVERSIÓN-ARQUITECTURA` y descarga allí el `.tcz`, su `.md5.txt` y su `.dep` de cada extensión y de las dependencias del árbol; las que ya existen se omiten.
-5. Verifica el MD5 de cada archivo; los que fallan se eliminan y se contabilizan como error.
+4. Crea en el home del usuario el directorio `tinycore-extensions-vVERSIÓN-ARQUITECTURA` y descarga allí el `.tcz`, su `.md5.txt` y su `.dep` de cada extensión y de las dependencias del árbol.
+5. Verifica el MD5 de cada archivo, tanto de los recién descargados como de los que ya existían (en ese caso, se omite si es correcto o se reemplaza si está corrupto); los fallos sin recuperar se contabilizan como error y los `.md5.txt` no se conservan.
 6. Mantiene un registro en `~/tinycore-extensions-vVERSIÓN-ARQUITECTURA.log` (junto al directorio de descargas). El árbol de dependencias (`.tcz.tree`) se usa en memoria y no se conserva.
 
 ## Repositorio de extensiones
