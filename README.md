@@ -9,7 +9,7 @@ Está basado en el script original de Richard A. Rost (julio de 2019), ampliado 
 - Descarga una o varias extensiones y **todo su árbol de dependencias** (archivos `.tcz`, `.tcz.dep` y `.tcz.md5.txt`).
 - **Acepta listas de extensiones**: si un parámetro es un archivo (p. ej. `onboot.lst`), descarga todas las extensiones que contiene, una por línea.
 - **Sin duplicados**: todas las extensiones y dependencias se descargan juntas en el mismo directorio; una dependencia común se descarga una sola vez y se omite si ya existe.
-- **Verificación de integridad MD5** en cada descarga, sin conservar los archivos `.md5.txt`; si un archivo está corrupto, se elimina para que se vuelva a descargar en la siguiente ejecución.
+- **Verificación de integridad MD5** en cada descarga, sin conservar los archivos `.md5.txt`. Los archivos ya existentes también se verifican: si el hash no coincide, se eliminan y se descargan de nuevo.
 - **Detección automática de versiones** disponibles en el repositorio mediante sondeo en paralelo; el menú muestra las 5 más recientes y señala la última.
 - **Timeouts de red** (30 s, 2 intentos por archivo), pensados para no bloquearse con el servidor del repositorio.
 - **Detección de arquitecturas**: `x86`, `x86_64`, `armv6`, `armv7` y `aarch64`.
