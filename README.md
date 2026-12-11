@@ -10,7 +10,8 @@ Está basado en el script original de Richard A. Rost (julio de 2019), ampliado 
 - **Acepta listas de extensiones**: si un parámetro es un archivo (p. ej. `onboot.lst`), descarga todas las extensiones que contiene, una por línea.
 - **Sin duplicados**: todas las extensiones y dependencias se descargan juntas en el mismo directorio; una dependencia común se descarga una sola vez y se omite si ya existe.
 - **Verificación de integridad MD5**; si un archivo está corrupto, se elimina para que se vuelva a descargar en la siguiente ejecución.
-- **Detección automática de versiones** disponibles en el repositorio (sondeo en paralelo de las 5 últimas versiones publicadas, respetuoso con el servidor).
+- **Detección automática de versiones** disponibles en el repositorio mediante sondeo en paralelo; el menú muestra las 5 más recientes y señala la última.
+- **Timeouts de red** (30 s, 2 intentos por archivo), pensados para no bloquearse con el servidor del repositorio.
 - **Detección de arquitecturas**: `x86`, `x86_64`, `armv6`, `armv7` y `aarch64`.
 - **Menús interactivos** con cancelación (opción `0`), y salida limpia con `Ctrl+C` en cualquier momento.
 - **Uso no interactivo** mediante opciones `-v` y `-a` (ideal para scripts, cron o systemd timers).
@@ -95,10 +96,11 @@ Las extensiones y sus dependencias se descargan todas juntas en el mismo directo
 ## Cómo funciona
 
 1. Comprueba que se ejecuta como root y que están las dependencias.
-2. Si no se indicaron `-v`/`-a`, lee la última versión publicada en la página principal del repositorio y sondea en paralelo las 5 últimas versiones y las arquitecturas disponibles, mostrando menús para elegir.
-3. Crea en el home del usuario el directorio `tinycore-extensions-vVERSIÓN-ARQUITECTURA` y descarga allí el `.tcz`, su `.md5.txt` y su `.dep` de cada extensión y de las dependencias del árbol; las que ya existen se omiten.
-4. Verifica el MD5 de cada archivo; los que fallan se eliminan y se contabilizan como error.
-5. Mantiene un registro en `~/tinycore-extensions-vVERSIÓN-ARQUITECTURA.log` (junto al directorio de descargas) y, por cada extensión, un archivo `EXTENSIÓN.Extension.list` con la lista de dependencias.
+2. Si no se indicó `-v`, sondea en paralelo los directorios de las versiones del repositorio (5.x a 30.x) y muestra un menú con las 5 más recientes; si no se indicó `-a`, sondea las arquitecturas disponibles para la versión elegida.
+3. Si un parámetro es un archivo (p. ej. `onboot.lst`), lo expande como lista de extensiones, una por línea.
+4. Crea en el home del usuario el directorio `tinycore-extensions-vVERSIÓN-ARQUITECTURA` y descarga allí el `.tcz`, su `.md5.txt` y su `.dep` de cada extensión y de las dependencias del árbol; las que ya existen se omiten.
+5. Verifica el MD5 de cada archivo; los que fallan se eliminan y se contabilizan como error.
+6. Mantiene un registro en `~/tinycore-extensions-vVERSIÓN-ARQUITECTURA.log` (junto al directorio de descargas) y, por cada extensión, un archivo `EXTENSIÓN.Extension.list` con la lista de dependencias.
 
 ## Repositorio de extensiones
 
