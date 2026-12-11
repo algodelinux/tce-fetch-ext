@@ -7,6 +7,7 @@ Está basado en el script original de Richard A. Rost (julio de 2019), ampliado 
 ## Características
 
 - Descarga una o varias extensiones y **todo su árbol de dependencias** (archivos `.tcz`, `.tcz.dep` y `.tcz.md5.txt`).
+- **Acepta listas de extensiones**: si un parámetro es un archivo (p. ej. `onboot.lst`), descarga todas las extensiones que contiene, una por línea.
 - **Sin duplicados**: todas las extensiones y dependencias se descargan juntas en el mismo directorio; una dependencia común se descarga una sola vez y se omite si ya existe.
 - **Verificación de integridad MD5**; si un archivo está corrupto, se elimina para que se vuelva a descargar en la siguiente ejecución.
 - **Detección automática de versiones** disponibles en el repositorio (sondeo en paralelo de las 5 últimas versiones publicadas, respetuoso con el servidor).
@@ -56,7 +57,7 @@ tce-fetch-ext -h | --help
 |---|---|
 | `-v VERSIÓN` | Versión de TinyCore (p. ej. `15.x`). Si se omite, se detectan las disponibles y se muestra un menú. |
 | `-a ARQUITECTURA` | Arquitectura (`x86`, `x86_64`, `armv6`, `armv7`, `aarch64`). Si se omite, se detectan las disponibles y se muestra un menú. |
-| `EXTENSIÓN...` | Nombres de las extensiones, sin la extensión `.tcz` (distinguen mayúsculas). |
+| `EXTENSIÓN...` | Nombres de las extensiones, sin la extensión `.tcz` (distinguen mayúsculas), o un archivo con una extensión por línea (p. ej. `onboot.lst`). |
 | `info` | Muestra el contenido del repositorio. |
 | `-h`, `--help` | Muestra la ayuda. |
 
@@ -68,6 +69,9 @@ sudo ./tce-fetch-ext nano
 
 # Descargar varias extensiones, versión y arquitectura fijadas
 sudo ./tce-fetch-ext -v 15.x -a x86_64 nano vim efibootmgr
+
+# Descargar todas las extensiones de un archivo de lista
+sudo ./tce-fetch-ext onboot.lst
 
 # Ver el contenido del repositorio de la versión 15.x
 sudo ./tce-fetch-ext info -v 15.x

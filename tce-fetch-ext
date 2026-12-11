@@ -71,13 +71,16 @@ Opciones:
                      las disponibles y se muestra un menú.
   -a ARQUITECTURA    Arquitectura (x86, x86_64, armv6, armv7, aarch64).
                      Si se omite, se detectan las disponibles y se muestra un menú.
-  EXTENSION...       Nombres de las extensiones sin la extensión .tcz
+  EXTENSION...       Nombres de las extensiones sin la extensión .tcz,
+                     o un archivo (p. ej. onboot.lst) con una extensión
+                     por línea
   info               Muestra el contenido del repositorio
   -h --help          Muestra esta ayuda
 
 Ejemplos:
   $(basename "$0") efibootmgr
   $(basename "$0") -v 14.x -a x86 nano vim
+  $(basename "$0") onboot.lst
   $(basename "$0") info -v 15.x
 
 Debe ejecutarse como root para poder asignar los archivos
@@ -272,6 +275,29 @@ fi
 
 
 EXTENSIONS=("$@")
+
+
+# Si un parámetro es un archivo existente, se interpreta como una
+# lista de extensiones (una por línea, p. ej. onboot.lst).
+# Las líneas vacías se ignoran y se recortan los espacios.
+EXTLIST=()
+
+for EXT in "${EXTENSIONS[@]}"; do
+    if [ -f "${EXT}" ]; then
+        echo "Leyendo lista de extensiones desde ${EXT}" >&2
+        while IFS= read -r line; do
+            # Recortar espacios y tabulaciones
+            line="${line#"${line%%[![:space:]]*}"}"
+            line="${line%"${line##*[![:space:]]}"}"
+            [ -z "${line}" ] && continue
+            EXTLIST+=("${line}")
+        done < "${EXT}"
+    else
+        EXTLIST+=("${EXT}")
+    fi
+done
+
+EXTENSIONS=("${EXTLIST[@]}")
 
 
 # -----------------------------
