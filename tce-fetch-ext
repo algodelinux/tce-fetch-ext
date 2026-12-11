@@ -381,6 +381,18 @@ BASEDIR="${CURRENTDIR}/tinycore-extensions-v${TC}-${ARCH}"
 echo "Repositorio: ${URL}" >&2
 echo "Directorio de descargas: ${BASEDIR}" >&2
 
+# Detectar automáticamente la serie de módulos del kernel más reciente
+# del repositorio (p. ej. 6.18.35-tinycore64). Los árboles de dependencias
+# pueden referenciar series anteriores (p. ej. 6.18.2); los módulos se
+# sustituirán por la serie más reciente cuando exista en el repositorio.
+TARGETKERNEL="$(wget ${WGET_OPTS} -O- "${URL}/" 2>/dev/null \
+    | grep -oE '[0-9]+(\.[0-9]+)+-(tinycore64|tinycore)' \
+    | sort -uV | tail -n 1)"
+
+if [ -n "${TARGETKERNEL}" ]; then
+    echo "Módulos del kernel: ${TARGETKERNEL}" >&2
+fi
+
 # El log se nombra como el directorio de descargas, con extensión .log
 LOG="${BASEDIR}.log"
 
@@ -454,6 +466,20 @@ fi
 while IFS= read -r FILE; do
 
     [ -z "${FILE}" ] && continue
+
+    # Sustituir módulos del kernel de series antiguas por la más reciente
+    # disponible en el repositorio (p. ej. raid-dm-6.18.2 por raid-dm-6.18.35)
+    if [ -n "${TARGETKERNEL}" ] \
+        && [[ "${FILE}" =~ ^(.+)-([0-9]+(\.[0-9]+)+)-(tinycore64|tinycore)\.tcz$ ]] \
+        && [ "${BASH_REMATCH[2]}-${BASH_REMATCH[4]}" != "${TARGETKERNEL}" ]; then
+        ALT="${BASH_REMATCH[1]}-${TARGETKERNEL}.tcz"
+
+        if wget ${WGET_OPTS} --spider "${URL}/${ALT}" 2>/dev/null; then
+            echo "Sustituyendo ${FILE} por ${ALT} (kernel ${TARGETKERNEL})" >&2
+            log "Sustituido ${FILE} por ${ALT} (kernel ${TARGETKERNEL})"
+            FILE="${ALT}"
+        fi
+    fi
 
 
     if [ -f "${FILE}" ]; then
