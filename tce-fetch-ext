@@ -283,6 +283,9 @@ EXTENSIONS=("$@")
 EXTLIST=()
 
 for EXT in "${EXTENSIONS[@]}"; do
+    # Admitir nombres con o sin la extensión .tcz (onboot.lst la incluye)
+    EXT="${EXT%.tcz}"
+
     if [ -f "${EXT}" ]; then
         echo "Leyendo lista de extensiones desde ${EXT}" >&2
         while IFS= read -r line; do
@@ -290,7 +293,8 @@ for EXT in "${EXTENSIONS[@]}"; do
             line="${line#"${line%%[![:space:]]*}"}"
             line="${line%"${line##*[![:space:]]}"}"
             [ -z "${line}" ] && continue
-            EXTLIST+=("${line}")
+            # Quitar la extensión .tcz si está presente
+            EXTLIST+=("${line%.tcz}")
         done < "${EXT}"
     else
         EXTLIST+=("${EXT}")
