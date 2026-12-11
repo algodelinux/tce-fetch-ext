@@ -297,6 +297,9 @@ for EXT in "${EXTENSIONS[@]}"; do
             # Quitar la extensión .tcz si está presente
             EXTLIST+=("${line%.tcz}")
         done < "${EXT}"
+    elif [[ "${EXT}" == */* ]] || [[ "${EXT}" == *.lst ]]; then
+        # Parece un archivo de lista pero no se puede leer
+        error "No se puede leer el archivo de lista '${EXT}' (la ruta es relativa al directorio actual)"
     else
         EXTLIST+=("${EXT}")
     fi
