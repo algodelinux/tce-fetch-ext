@@ -378,6 +378,10 @@ URL="${ADDR}/${TC}/${ARCH}/tcz"
 # Directorio base para la versión y arquitectura elegidas
 BASEDIR="${CURRENTDIR}/tinycore-extensions-v${TC}-${ARCH}"
 
+# Informar de dónde se descargan las extensiones
+echo "Repositorio: ${URL}" >&2
+echo "Directorio de descargas: ${BASEDIR}" >&2
+
 # El log se nombra como el directorio de descargas, con extensión .log
 LOG="${BASEDIR}.log"
 
