@@ -8,7 +8,8 @@
 # on any Linux box.
 # Some error checking is done, though it might not be as thorough as it should be.
 # The script downloads the  .tcz,  .tcz.dep,  and  .tcz.md5.txt  files for each extension.
-# MD5 is verified; a failed file is removed so it is re-downloaded on the next run.
+# MD5 is verified but the .md5.txt files are not kept; a failed file is
+# removed so it is re-downloaded on the next run.
 # File ownership is changed to tc:staff (errors are logged, not fatal).
 # A running timestamped log is kept in tinycore-extensions-vVERSION-ARCH.log
 # next to the download directory.
@@ -489,6 +490,9 @@ while IFS= read -r FILE; do
         rm -f "${FILE}" "${FILE}.md5.txt"
         FAILURES=$((FAILURES + 1))
     fi
+
+    # El .md5.txt solo se usa para verificar: no se conserva
+    rm -f "${FILE}.md5.txt"
 
 done < "${LIST}"
 
